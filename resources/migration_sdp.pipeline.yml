@@ -1,0 +1,15 @@
+resources:
+  pipelines:
+    banking_migration_sdp:
+      name: "DE-028 Banking Migration Factory SDP (${bundle.target})"
+      catalog: ${var.catalog}
+      schema: ${var.silver_schema}
+      serverless: true
+      continuous: false
+      channel: CURRENT
+      configuration:
+        migration.catalog: ${var.catalog}
+        migration.volume_root: /Volumes/${var.catalog}/${var.landing_schema}/source_files
+      libraries:
+        - file:
+            path: ../src/pipelines/banking_migration_sdp.py
