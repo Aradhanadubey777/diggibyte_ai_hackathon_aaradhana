@@ -160,7 +160,28 @@ databricks bundle run banking_migration_app --target dev --profile aradhana_dube
 
 ---
 
-## 8. Assumptions, Governance Controls & Production Roadmap
+## 8. Production Cost Estimate & FinOps Controls
+
+Estimated monthly production run cost for a mid-size banking workload (~500K–1M transactions/day, incremental runs, 20–30 BI/ops users, ~100–500 GB Delta storage):
+
+| Component | Production Usage Pattern | Estimated Monthly Cost (USD) |
+|---|---|---:|
+| **Lakeflow SDP Pipeline (Serverless, Triggered)** | Incremental runs (~15–20 min/day) | \$30 – \$80 |
+| **Lakeflow Serverless Jobs (ML + GenAI)** | Daily scoring & evaluation (~10 min/day) | \$15 – \$35 |
+| **Serverless SQL Warehouse (2X-Small, 5-min Auto-Stop)** | ~2–3 active query hrs/day (AI/BI, Power BI, App) | \$170 – \$250 |
+| **Databricks App (`MigrationOps` FastAPI, Medium)** | Business hours (~10 hrs/day) | \$40 – \$75 |
+| **GenAI Triage (`claude-haiku-5-5` via `ai_query`)** | Batch-level summaries (~30–100 batches/mo) | \$1 – \$5 |
+| **Cloud Storage (S3 / ADLS Delta + UC Volumes)** | 100–500 GB Bronze/Silver/Gold + audit logs | \$5 – \$20 |
+| **Estimated Total** | **Full Governed Migration Factory** | **~\$260 – \$465 / month** |
+
+**Built-in FinOps Guardrails:**
+- **Triggered Serverless Compute**: Zero idle cluster burn; compute scales up on arrival and stops immediately.
+- **Batch-Granularity AI**: `ai_query()` summarizes aggregated Gold JSON per batch rather than per row (keeping GenAI spend under \$5/month).
+- **Auto-Stop SQL Warehouse**: Scales to \$0 after 5 minutes of inactivity while serving AI/BI, Power BI, and MigrationOps.
+
+---
+
+## 9. Assumptions, Governance Controls & Production Roadmap
 
 - **Synthetic Data Only**: All datasets are deterministically generated (`seed=42`) with zero real customer PII.
 - **Safe-by-Default Governance**: The operational console never executes automated `DELETE` or unapproved mutations against Bronze/Silver/Gold; all operator decisions are logged immutably to `aradhana_dubey.gold.gold_remediation_approvals` in safe test mode.
