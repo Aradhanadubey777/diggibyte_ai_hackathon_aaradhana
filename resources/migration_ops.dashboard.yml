@@ -1,0 +1,8 @@
+resources:
+  dashboards:
+    banking_migration_ops_dashboard:
+      display_name: "DE-028 Banking Migration Factory — Ops & Governance"
+      file_path: ../src/dashboards/migration_ops.lvdash.json
+      warehouse_id: ${var.warehouse_id}
+      dataset_catalog: ${var.catalog}
+      dataset_schema: ${var.gold_schema}

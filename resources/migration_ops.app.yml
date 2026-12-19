@@ -1,0 +1,13 @@
+resources:
+  apps:
+    banking_migration_app:
+      name: ${var.app_name}
+      description: "DE-028 Banking Historical Data Migration Factory — Operational Governance & Safe Remediation App"
+      source_code_path: ../src/app
+      user_api_scopes:
+        - sql
+      resources:
+        - name: sql-warehouse
+          sql_warehouse:
+            id: ${var.warehouse_id}
+            permission: CAN_USE

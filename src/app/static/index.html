@@ -1,0 +1,1222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MigrationOps — Banking Historical Data Migration Factory</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --sidebar: #0b1220;
+      --sidebar-hover: #162033;
+      --sidebar-active: #1d2d47;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --green: #059669;
+      --green-bg: #ecfdf5;
+      --amber: #d97706;
+      --amber-bg: #fffbeb;
+      --red: #dc2626;
+      --red-bg: #fef2f2;
+      --blue-bg: #eff6ff;
+      --radius: 8px;
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      min-height: 100vh;
+      font-size: 13.5px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 248px;
+      background: var(--sidebar);
+      color: #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: 20;
+      border-right: 1px solid #1e293b;
+    }
+
+    .brand {
+      height: 58px;
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid #1e293b;
+    }
+
+    .brand-logo {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: linear-gradient(135deg, #2563eb, #0ea5e9);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-text strong {
+      display: block;
+      color: #f8fafc;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-text span {
+      font-size: 11px;
+      color: #94a3b8;
+    }
+
+    .nav-section {
+      padding: 16px 12px 6px;
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #64748b;
+    }
+
+    .nav-list {
+      list-style: none;
+      padding: 0 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 11px;
+      border-radius: 6px;
+      cursor: pointer;
+      color: #cbd5e1;
+      font-weight: 500;
+      font-size: 13px;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .nav-item:hover {
+      background: var(--sidebar-hover);
+      color: #ffffff;
+    }
+
+    .nav-item.active {
+      background: var(--sidebar-active);
+      color: #ffffff;
+      box-shadow: inset 3px 0 0 #3b82f6;
+    }
+
+    .nav-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .nav-icon {
+      width: 16px;
+      height: 16px;
+      opacity: 0.85;
+      flex-shrink: 0;
+    }
+
+    .nav-pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .nav-pill.red { background: rgba(220, 38, 38, 0.22); color: #fca5a5; }
+    .nav-pill.amber { background: rgba(217, 119, 6, 0.22); color: #fcd34d; }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding: 14px 16px;
+      border-top: 1px solid #1e293b;
+      font-size: 11.5px;
+      color: #94a3b8;
+    }
+
+    .status-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 6px;
+      color: #e2e8f0;
+      font-weight: 500;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+    }
+
+    /* Main Workspace */
+    .main {
+      margin-left: 248px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .topbar {
+      height: 58px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .topbar-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .topbar-sep { color: #cbd5e1; }
+
+    .topbar-sub {
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .mode-chip {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: #047857;
+      background: var(--green-bg);
+      border: 1px solid #a7f3d0;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      transition: all 0.15s;
+    }
+
+    .btn:hover { background: #f8fafc; border-color: #cbd5e1; }
+
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover { background: var(--primary-hover); }
+
+    .content {
+      padding: 20px 24px 36px;
+      max-width: 1440px;
+      width: 100%;
+    }
+
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .kpi-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .kpi-label {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .kpi-val {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      color: var(--text);
+    }
+
+    .kpi-val.red { color: var(--red); }
+    .kpi-val.green { color: var(--green); }
+    .kpi-val.amber { color: var(--amber); }
+
+    .kpi-meta {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* Cards & Layout Grids */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .grid-equal {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .card-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .card-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .card-body {
+      padding: 16px;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+
+    th {
+      text-align: left;
+      padding: 9px 12px;
+      background: #f8fafc;
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #f1f5f9;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      vertical-align: top;
+    }
+
+    tr:hover td { background: #f8fafc; }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+    .b-green { background: var(--green-bg); color: #047857; border: 1px solid #a7f3d0; }
+    .b-amber { background: var(--amber-bg); color: #b45309; border: 1px solid #fde68a; }
+    .b-red { background: var(--red-bg); color: #b91c1c; border: 1px solid #fecaca; }
+    .b-blue { background: var(--blue-bg); color: #1d4ed8; border: 1px solid #bfdbfe; }
+    .b-gray { background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
+
+    /* Bar Chart List */
+    .bar-row {
+      margin-bottom: 10px;
+    }
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      margin-bottom: 4px;
+    }
+    .bar-track {
+      height: 7px;
+      background: #f1f5f9;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #2563eb, #3b82f6);
+      border-radius: 999px;
+    }
+
+    /* Form Controls */
+    .form-group { margin-bottom: 12px; }
+    .form-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 5px;
+    }
+    .input, select, textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 13px;
+      font-family: inherit;
+      color: var(--text);
+      background: #fff;
+    }
+    .input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    .search-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .chip-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .chip {
+      padding: 4px 10px;
+      font-size: 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+    .chip:hover { border-color: var(--primary); color: var(--primary); background: var(--blue-bg); }
+
+    /* Lineage Visual Flow */
+    .trace-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      background: #fff;
+    }
+    .trace-steps {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 10px 0;
+    }
+    .trace-node {
+      padding: 5px 10px;
+      border-radius: 6px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      font-size: 11.5px;
+      font-weight: 500;
+    }
+    .trace-arrow { color: #94a3b8; font-weight: 700; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 24px;
+      background: #0f172a;
+      color: #fff;
+      padding: 11px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+      display: none;
+      z-index: 50;
+    }
+    .toast.show { display: block; }
+
+    .loading {
+      padding: 28px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    pre.json-box {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 12px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      overflow-x: auto;
+      margin-top: 10px;
+      max-height: 220px;
+    }
+
+    @media (max-width: 1150px) {
+      .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .grid-2, .grid-equal { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">MO</div>
+      <div class="brand-text">
+        <strong>MigrationOps</strong>
+        <span>DE-028 Banking Factory</span>
+      </div>
+    </div>
+
+    <div class="nav-section">Workspace</div>
+    <ul class="nav-list">
+      <li class="nav-item active" data-view="overview" onclick="switchView('overview', this)">
+        <span class="nav-left">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+          Overview &amp; Recon
+        </span>
+      </li>
+      <li class="nav-item" data-view="triage" onclick="switchView('triage', this)">
+        <span class="nav-left">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          AI Incident Triage
+        </span>
+        <span id="pill-high" class="nav-pill red" style="display:none;">0 HIGH</span>
+      </li>
+      <li class="nav-item" data-view="exceptions" onclick="switchView('exceptions', this)">
+        <span class="nav-left">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          Quarantine &amp; ML
+        </span>
+        <span id="pill-quarantine" class="nav-pill amber" style="display:none;">0</span>
+      </li>
+      <li class="nav-item" data-view="lineage" onclick="switchView('lineage', this)">
+        <span class="nav-left">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          Lineage Tracer
+        </span>
+      </li>
+    </ul>
+
+    <div class="sidebar-footer">
+      <div class="status-row"><span class="dot"></span> Serverless SQL Connected</div>
+      <div>Catalog: <strong id="sb-catalog" style="color:#e2e8f0;">aradhana_dubey</strong></div>
+      <div id="sb-operator" style="margin-top:3px; overflow:hidden; text-overflow:ellipsis;">aradhana.dubey@diggibyte.com</div>
+    </div>
+  </aside>
+
+  <!-- Main Panel -->
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <span id="page-title" class="topbar-title">Overview &amp; Reconciliation</span>
+        <span class="topbar-sep">/</span>
+        <span id="page-sub" class="topbar-sub">Bronze to Gold audit controls &amp; ML validation</span>
+      </div>
+      <div class="topbar-right">
+        <span class="mode-chip">Safe Governed Mode</span>
+        <button class="btn" onclick="refreshAll()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          Refresh
+        </button>
+      </div>
+    </header>
+
+    <main class="content">
+      <!-- VIEW 1: OVERVIEW -->
+      <section id="view-overview" class="view active">
+        <div class="kpi-grid" id="kpi-strip">
+          <div class="kpi"><div class="kpi-label">Loading metrics...</div></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Source-to-Target Batch Reconciliation</div>
+                <div class="card-sub">Every ingested record accounted across Silver, Quarantine, and Duplicates</div>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table id="tbl-recon">
+                <thead>
+                  <tr>
+                    <th>Batch ID</th>
+                    <th>Bronze</th>
+                    <th>Silver Valid</th>
+                    <th>Quarantined</th>
+                    <th>Dupes</th>
+                    <th>Silent Loss</th>
+                    <th>Variance (USD)</th>
+                    <th>Risk</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody><tr><td colspan="9" class="loading">Loading reconciliation data...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Detected Faults by DQ Rule</div>
+                <div class="card-sub">Rule-level distribution across batches</div>
+              </div>
+            </div>
+            <div class="card-body" id="dq-bars">
+              <div class="loading">Loading DQ breakdown...</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">ML Anomaly Detector Validation (MLflow Ground-Truth Evaluation)</div>
+              <div class="card-sub">Measured precision, recall, and F1 against labeled synthetic banking faults</div>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table id="tbl-eval">
+              <thead>
+                <tr>
+                  <th>Evaluation Scope</th>
+                  <th>Model</th>
+                  <th>Evaluated</th>
+                  <th>TP</th>
+                  <th>FP</th>
+                  <th>FN</th>
+                  <th>Precision</th>
+                  <th>Recall</th>
+                  <th>F1-Score</th>
+                </tr>
+              </thead>
+              <tbody><tr><td colspan="9" class="loading">Loading ML metrics...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: AI INCIDENT TRIAGE & APPROVALS -->
+      <section id="view-triage" class="view">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Evidence-Grounded AI Incident Brief</div>
+                <div class="card-sub">Generated via Databricks SQL ai_query(system.ai.claude-haiku-5-5)</div>
+              </div>
+              <select id="triage-batch-select" style="width:240px;" onchange="renderSelectedBrief()"></select>
+            </div>
+            <div class="card-body" id="brief-container">
+              <div class="loading">Loading AI incident briefs...</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Governed Remediation Approval</div>
+                <div class="card-sub">Human-in-the-loop safe action workflow (no automated deletes)</div>
+              </div>
+            </div>
+            <div class="card-body">
+              <form id="approval-form" onsubmit="submitApproval(event)">
+                <div class="form-group">
+                  <label class="form-label">Remediation Action</label>
+                  <select id="f-action">
+                    <option value="APPROVE_QUARANTINE_ISOLATION">Approve Quarantine Isolation &amp; Notify Source Owner</option>
+                    <option value="SAFE_DRY_RUN_IDEMPOTENT_REPLAY">Safe Test Mode: Dry-Run Idempotent Replay</option>
+                    <option value="ESCALATE_SCHEMA_EVOLUTION_TO_SOURCE_OWNER">Escalate Schema Evolution (legacy_swift_code)</option>
+                    <option value="APPROVE_GOLD_RELEASE_WITH_EXCEPTION">Approve Gold Release With Documented Exception</option>
+                  </select>
+                </div>
+                <div class="grid-equal" style="margin-bottom:0;">
+                  <div class="form-group">
+                    <label class="form-label">Execution Mode</label>
+                    <select id="f-mode">
+                      <option value="SAFE_TEST_MODE_DRY_RUN">SAFE_TEST_MODE_DRY_RUN</option>
+                      <option value="GOVERNED_APPROVAL_ONLY">GOVERNED_APPROVAL_ONLY</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Decision</label>
+                    <select id="f-decision">
+                      <option value="APPROVED">APPROVED</option>
+                      <option value="NEEDS_REVIEW">NEEDS_REVIEW</option>
+                      <option value="REJECTED">REJECTED</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Operator Email</label>
+                  <input id="f-email" class="input" type="email" required value="aradhana.dubey@diggibyte.com" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Audit Justification</label>
+                  <textarea id="f-comment" rows="3" required>Reviewed reconciliation variance and quarantine evidence; verified zero silent data loss.</textarea>
+                </div>
+                <button id="btn-submit-approval" type="submit" class="btn btn-primary" style="width:100%; justify-content:center;">
+                  Record Governed Decision to Delta Audit Log
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Immutable Remediation Audit Log</div>
+              <div class="card-sub">Unity Catalog table: aradhana_dubey.gold.gold_remediation_approvals</div>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table id="tbl-approvals">
+              <thead>
+                <tr>
+                  <th>Approval ID</th>
+                  <th>Batch</th>
+                  <th>Action</th>
+                  <th>Mode</th>
+                  <th>Decision</th>
+                  <th>Operator</th>
+                  <th>Comment</th>
+                  <th>Decided At (UTC)</th>
+                </tr>
+              </thead>
+              <tbody><tr><td colspan="8" class="loading">Loading audit log...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: QUARANTINE & ML ANOMALIES -->
+      <section id="view-exceptions" class="view">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Quarantined Transactions (DQ &amp; Schema Evolution)</div>
+              <div class="card-sub">Failed Silver records preserved with failure reasons and _rescued_data JSON</div>
+            </div>
+            <input id="q-search" class="input" style="width:260px;" placeholder="Filter rule, txn_id, account..." oninput="renderQuarantineTable()" />
+          </div>
+          <div class="table-wrap" style="max-height:360px; overflow-y:auto;">
+            <table id="tbl-quarantine">
+              <thead>
+                <tr>
+                  <th>Batch</th>
+                  <th>Transaction ID</th>
+                  <th>Account</th>
+                  <th>Amount</th>
+                  <th>Currency</th>
+                  <th>Failure Reasons</th>
+                  <th>Rescued Schema Payload</th>
+                </tr>
+              </thead>
+              <tbody><tr><td colspan="7" class="loading">Loading quarantine records...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Explainable ML Behavioral Anomalies (Isolation Forest)</div>
+              <div class="card-sub">Silver records flagged with normalized anomaly score (0–100) and human-readable risk drivers</div>
+            </div>
+            <select id="ml-risk-filter" style="width:180px;" onchange="renderAnomaliesTable()">
+              <option value="ALL">All Risk Levels</option>
+              <option value="CRITICAL">CRITICAL</option>
+              <option value="HIGH">HIGH</option>
+              <option value="MEDIUM">MEDIUM</option>
+            </select>
+          </div>
+          <div class="table-wrap" style="max-height:380px; overflow-y:auto;">
+            <table id="tbl-anomalies">
+              <thead>
+                <tr>
+                  <th>Batch</th>
+                  <th>Transaction ID</th>
+                  <th>Account</th>
+                  <th>Amount (USD)</th>
+                  <th>Z-Score</th>
+                  <th>Late Days</th>
+                  <th>ML Score</th>
+                  <th>Risk</th>
+                  <th>Explainable Risk Drivers</th>
+                </tr>
+              </thead>
+              <tbody><tr><td colspan="9" class="loading">Loading ML anomalies...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: RECORD LINEAGE TRACER -->
+      <section id="view-lineage" class="view">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">End-to-End Record Lineage Tracer</div>
+              <div class="card-sub">Trace any transaction or account across Source File → Bronze → Silver / Quarantine → Gold</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="chip-row">
+              <span style="font-size:12px; color:var(--text-muted); padding:4px 0;">Quick Samples:</span>
+              <button class="chip" onclick="runLineageSearch('TXN-20261219-000001')">Duplicate Replay (TXN-20261219-000001)</button>
+              <button class="chip" onclick="runLineageSearch('TXN-20261219-005486')">Schema Drift (TXN-20261219-005486)</button>
+              <button class="chip" onclick="runLineageSearch('ACC-100001')">Account History (ACC-100001)</button>
+            </div>
+            <div class="search-bar" style="margin-bottom:16px;">
+              <input id="lineage-input" class="input" value="TXN-20261219-000001" placeholder="Enter Transaction ID or Account ID..." onkeydown="if(event.key==='Enter') runLineageSearch()" />
+              <button class="btn btn-primary" onclick="runLineageSearch()">Trace Record</button>
+            </div>
+            <div id="lineage-results">
+              <div class="loading">Click "Trace Record" or select a quick sample above.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const STATE = {
+      overview: null,
+      triage: null,
+      exceptions: null,
+      meta: null,
+    };
+
+    const VIEW_META = {
+      overview: ["Overview & Reconciliation", "Bronze to Gold audit controls & ML validation"],
+      triage: ["AI Incident Triage & Approvals", "Evidence-grounded briefs and human-in-the-loop governance"],
+      exceptions: ["Quarantine & ML Anomalies", "Isolated DQ defects, rescued schema payloads, and risk drivers"],
+      lineage: ["Record Lineage Tracer", "End-to-end source-to-target traceability & idempotency proof"],
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 4000);
+    }
+
+    function fmtNum(v) { return Number(v || 0).toLocaleString("en-US"); }
+    function fmtUsd(v) { return "$" + Number(v || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+    function riskBadge(tier) {
+      const t = String(tier || "").toUpperCase();
+      if (t === "LOW" || t === "RECONCILED" || t === "APPROVED" || t === "PUBLISHED_TO_GOLD") return `<span class="badge b-green">${t}</span>`;
+      if (t === "MEDIUM" || t === "NEEDS_REVIEW" || t === "DEDUPLICATED_IN_SILVER") return `<span class="badge b-amber">${t}</span>`;
+      if (t === "HIGH" || t === "CRITICAL" || t === "VARIANCE_DETECTED" || t === "REJECTED" || t === "QUARANTINED_IN_SILVER") return `<span class="badge b-red">${t}</span>`;
+      return `<span class="badge b-blue">${t}</span>`;
+    }
+
+    function switchView(name, el) {
+      document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+      document.getElementById("view-" + name).classList.add("active");
+      document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
+      if (el) el.classList.add("active");
+      document.getElementById("page-title").textContent = VIEW_META[name][0];
+      document.getElementById("page-sub").textContent = VIEW_META[name][1];
+
+      if (name === "triage" && !STATE.triage) loadTriage();
+      if (name === "exceptions" && !STATE.exceptions) loadExceptions();
+      if (name === "lineage") runLineageSearch();
+    }
+
+    async function loadMeta() {
+      try {
+        const res = await fetch("/api/meta");
+        STATE.meta = await res.json();
+        document.getElementById("sb-catalog").textContent = STATE.meta.catalog;
+        document.getElementById("sb-operator").textContent = STATE.meta.operator_email;
+        document.getElementById("f-email").value = STATE.meta.operator_email;
+      } catch (e) {}
+    }
+
+    async function loadOverview() {
+      const res = await fetch("/api/overview");
+      if (!res.ok) throw new Error(await res.text());
+      STATE.overview = await res.json();
+      const recon = STATE.overview.reconciliation || [];
+      const dq = STATE.overview.dq_rules || [];
+      const evals = STATE.overview.model_evaluation || [];
+
+      const totalBronze = recon.reduce((s, r) => s + Number(r.bronze_raw_count || 0), 0);
+      const totalSilver = recon.reduce((s, r) => s + Number(r.silver_valid_count || 0), 0);
+      const totalQ = recon.reduce((s, r) => s + Number(r.quarantine_count || 0), 0);
+      const totalLoss = recon.reduce((s, r) => s + Number(r.silent_data_loss_count || 0), 0);
+      const totalVar = recon.reduce((s, r) => s + Number(r.monetary_variance_usd || 0), 0);
+      const highCount = recon.filter(r => ["HIGH", "CRITICAL"].includes(String(r.risk_tier).toUpperCase())).length;
+      const passRate = totalBronze ? ((totalSilver / totalBronze) * 100).toFixed(2) : "0.00";
+
+      if (highCount > 0) {
+        const p = document.getElementById("pill-high");
+        p.textContent = `${highCount} HIGH`;
+        p.style.display = "inline-block";
+      }
+      if (totalQ > 0) {
+        const pq = document.getElementById("pill-quarantine");
+        pq.textContent = totalQ;
+        pq.style.display = "inline-block";
+      }
+
+      document.getElementById("kpi-strip").innerHTML = `
+        <div class="kpi"><div class="kpi-label">Bronze Raw Ingested</div><div class="kpi-val">${fmtNum(totalBronze)}</div><div class="kpi-meta">${recon.length} migration batch(es)</div></div>
+        <div class="kpi"><div class="kpi-label">Silver Valid Published</div><div class="kpi-val green">${fmtNum(totalSilver)}</div><div class="kpi-meta">${passRate}% overall pass rate</div></div>
+        <div class="kpi"><div class="kpi-label">Quarantined Defects</div><div class="kpi-val amber">${fmtNum(totalQ)}</div><div class="kpi-meta">Preserved w/ DQ reasons</div></div>
+        <div class="kpi"><div class="kpi-label">Silent Data Loss</div><div class="kpi-val ${totalLoss === 0 ? 'green' : 'red'}">${fmtNum(totalLoss)}</div><div class="kpi-meta">100% row reconciliation</div></div>
+        <div class="kpi"><div class="kpi-label">Monetary Variance</div><div class="kpi-val ${totalVar > 0 ? 'red' : 'green'}">${fmtUsd(totalVar)}</div><div class="kpi-meta">Bronze vs Gold USD delta</div></div>
+      `;
+
+      document.querySelector("#tbl-recon tbody").innerHTML = recon.map(r => `
+        <tr>
+          <td class="mono" style="font-weight:600;">${r.batch_id}</td>
+          <td>${fmtNum(r.bronze_raw_count)}</td>
+          <td>${fmtNum(r.silver_valid_count)}</td>
+          <td>${fmtNum(r.quarantine_count)}</td>
+          <td>${fmtNum(r.duplicate_count)}</td>
+          <td><strong>${fmtNum(r.silent_data_loss_count)}</strong></td>
+          <td>${fmtUsd(r.monetary_variance_usd)}</td>
+          <td>${Number(r.operational_risk_score || 0).toFixed(1)} ${riskBadge(r.risk_tier)}</td>
+          <td>${riskBadge(r.recon_status)}</td>
+        </tr>
+      `).join("");
+
+      const maxFail = Math.max(...dq.map(d => Number(d.failed_records || 0)), 1);
+      document.getElementById("dq-bars").innerHTML = dq.length ? dq.map(d => {
+        const pct = Math.round((Number(d.failed_records) / maxFail) * 100);
+        return `
+          <div class="bar-row">
+            <div class="bar-label">
+              <span class="mono">${d.dq_rule}</span>
+              <strong>${fmtNum(d.failed_records)}</strong>
+            </div>
+            <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+          </div>`;
+      }).join("") : `<div class="loading">No DQ failures detected.</div>`;
+
+      document.querySelector("#tbl-eval tbody").innerHTML = evals.map(e => `
+        <tr>
+          <td class="mono" style="font-weight:600;">${e.evaluation_scope}</td>
+          <td>${e.model_name}</td>
+          <td>${fmtNum(e.evaluated_records)}</td>
+          <td>${fmtNum(e.true_positives)}</td>
+          <td>${fmtNum(e.false_positives)}</td>
+          <td>${fmtNum(e.false_negatives)}</td>
+          <td><strong>${(Number(e.precision) * 100).toFixed(2)}%</strong></td>
+          <td><strong>${(Number(e.recall) * 100).toFixed(2)}%</strong></td>
+          <td><span class="badge b-blue">${Number(e.f1_score).toFixed(4)}</span></td>
+        </tr>
+      `).join("");
+    }
+
+    async function loadTriage() {
+      const res = await fetch("/api/triage");
+      if (!res.ok) throw new Error(await res.text());
+      STATE.triage = await res.json();
+      const briefs = STATE.triage.briefs || [];
+      const sel = document.getElementById("triage-batch-select");
+      sel.innerHTML = briefs.map(b => `<option value="${b.batch_id}">${b.batch_id} (${b.severity})</option>`).join("");
+      renderSelectedBrief();
+      renderApprovalsTable();
+    }
+
+    function renderSelectedBrief() {
+      const briefs = STATE.triage?.briefs || [];
+      const bid = document.getElementById("triage-batch-select").value;
+      const b = briefs.find(x => x.batch_id === bid) || briefs[0];
+      if (!b) return;
+      document.getElementById("brief-container").innerHTML = `
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:14px;">
+          ${riskBadge(b.severity)}
+          <span class="badge b-blue">${b.root_cause_category}</span>
+          <span class="badge b-gray">Risk Score: ${Number(b.operational_risk_score).toFixed(2)} / 100</span>
+          <span class="badge b-gray">Variance: ${fmtUsd(b.monetary_variance_usd)}</span>
+        </div>
+        <div style="margin-bottom:12px;">
+          <div class="form-label">Executive Summary</div>
+          <p style="color:var(--text); font-size:13.5px; line-height:1.6;">${b.executive_summary}</p>
+        </div>
+        <div style="margin-bottom:12px; padding:12px; background:#fffbeb; border:1px solid #fde68a; border-radius:6px;">
+          <div class="form-label" style="color:#92400e;">Recommended Safe Next Action</div>
+          <p style="color:#78350f; font-size:13px; line-height:1.55;">${b.recommended_next_action}</p>
+        </div>
+        <details>
+          <summary style="cursor:pointer; font-size:12px; font-weight:600; color:var(--primary);">Inspect Raw JSON Evidence Passed to Model</summary>
+          <pre class="json-box">${JSON.stringify(JSON.parse(b.raw_evidence_json || "{}"), null, 2)}</pre>
+        </details>
+      `;
+    }
+
+    function renderApprovalsTable() {
+      const rows = STATE.triage?.approvals || [];
+      const tbody = document.querySelector("#tbl-approvals tbody");
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="loading">No governed approvals recorded yet. Submit a decision above.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = rows.map(r => `
+        <tr>
+          <td class="mono" style="font-weight:600;">${r.approval_id}</td>
+          <td class="mono">${r.batch_id}</td>
+          <td class="mono">${r.action_type}</td>
+          <td><span class="badge b-gray">${r.execution_mode}</span></td>
+          <td>${riskBadge(r.decision)}</td>
+          <td>${r.operator_email}</td>
+          <td>${r.operator_comment}</td>
+          <td class="mono">${String(r.decided_at || "").replace("T", " ").slice(0, 19)}</td>
+        </tr>
+      `).join("");
+    }
+
+    async function submitApproval(ev) {
+      ev.preventDefault();
+      const btn = document.getElementById("btn-submit-approval");
+      btn.disabled = true;
+      btn.textContent = "Recording to Delta...";
+      try {
+        const bid = document.getElementById("triage-batch-select").value;
+        const b = (STATE.triage?.briefs || []).find(x => x.batch_id === bid);
+        const res = await fetch("/api/approvals", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            batch_id: bid,
+            action_type: document.getElementById("f-action").value,
+            execution_mode: document.getElementById("f-mode").value,
+            decision: document.getElementById("f-decision").value,
+            operator_email: document.getElementById("f-email").value,
+            operator_comment: document.getElementById("f-comment").value,
+            evidence_snapshot: b ? b.raw_evidence_json : "{}",
+          }),
+        });
+        if (!res.ok) throw new Error(await res.text());
+        const out = await res.json();
+        showToast(`Decision recorded: ${out.approval_id}`);
+        await loadTriage();
+      } catch (e) {
+        showToast("Error: " + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Record Governed Decision to Delta Audit Log";
+      }
+    }
+
+    async function loadExceptions() {
+      const res = await fetch("/api/exceptions");
+      if (!res.ok) throw new Error(await res.text());
+      STATE.exceptions = await res.json();
+      renderQuarantineTable();
+      renderAnomaliesTable();
+    }
+
+    function renderQuarantineTable() {
+      const q = document.getElementById("q-search").value.trim().toLowerCase();
+      const rows = (STATE.exceptions?.quarantine || []).filter(r =>
+        !q || JSON.stringify(r).toLowerCase().includes(q)
+      );
+      document.querySelector("#tbl-quarantine tbody").innerHTML = rows.length ? rows.map(r => `
+        <tr>
+          <td class="mono">${r.batch_id}</td>
+          <td class="mono" style="font-weight:600;">${r.transaction_id || "NULL"}</td>
+          <td class="mono">${r.account_id || "NULL"}</td>
+          <td>${r.amount ?? "NULL"}</td>
+          <td>${r.currency || ""}</td>
+          <td><span class="badge b-red">${r.failure_reasons || ""}</span></td>
+          <td class="mono" style="max-width:260px; word-break:break-all; color:var(--text-secondary);">${r._rescued_data || "—"}</td>
+        </tr>
+      `).join("") : `<tr><td colspan="7" class="loading">No matching quarantined records.</td></tr>`;
+    }
+
+    function renderAnomaliesTable() {
+      const lvl = document.getElementById("ml-risk-filter").value;
+      const rows = (STATE.exceptions?.anomalies || []).filter(r => lvl === "ALL" || r.risk_level === lvl);
+      document.querySelector("#tbl-anomalies tbody").innerHTML = rows.length ? rows.map(r => `
+        <tr>
+          <td class="mono">${r.batch_id}</td>
+          <td class="mono" style="font-weight:600;">${r.transaction_id}</td>
+          <td class="mono">${r.account_id}</td>
+          <td>${fmtUsd(r.amount_usd)}</td>
+          <td>${Number(r.amount_usd_zscore || 0).toFixed(2)}σ</td>
+          <td>${r.late_arrival_days}d</td>
+          <td><strong>${Number(r.anomaly_score || 0).toFixed(1)}</strong></td>
+          <td>${riskBadge(r.risk_level)}</td>
+          <td>${r.top_risk_drivers}</td>
+        </tr>
+      `).join("") : `<tr><td colspan="9" class="loading">No matching ML anomalies.</td></tr>`;
+    }
+
+    async function runLineageSearch(overrideId) {
+      const inp = document.getElementById("lineage-input");
+      if (overrideId) inp.value = overrideId;
+      const q = inp.value.trim();
+      if (!q) return;
+      const box = document.getElementById("lineage-results");
+      box.innerHTML = `<div class="loading">Tracing '${q}' across Bronze, Silver, Quarantine, and Gold...</div>`;
+      try {
+        const res = await fetch("/api/lineage?q=" + encodeURIComponent(q));
+        if (!res.ok) throw new Error(await res.text());
+        const data = await res.json();
+        const recs = data.records || [];
+        if (!recs.length) {
+          box.innerHTML = `<div class="loading">No lineage records matched '${q}'.</div>`;
+          return;
+        }
+        box.innerHTML = recs.map(r => `
+          <div class="trace-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+              <div>
+                <span class="mono" style="font-weight:700; font-size:13.5px;">${r.transaction_id}</span>
+                &nbsp;·&nbsp; <span class="mono">${r.account_id || "NULL_ACCOUNT"}</span>
+                &nbsp;·&nbsp; <span class="badge b-gray">${r.batch_id}</span>
+              </div>
+              <div>${riskBadge(r.final_disposition)}</div>
+            </div>
+            <div class="trace-steps">
+              <div class="trace-node">Source: <span class="mono">${String(r._source_file || "").split("/").pop()}</span></div>
+              <span class="trace-arrow">→</span>
+              ${String(r.lineage_path || "").split("->").map(s => `<div class="trace-node mono">${s.trim()}</div>`).join('<span class="trace-arrow">→</span>')}
+            </div>
+            <div style="font-size:12px; color:var(--text-secondary); display:flex; gap:18px; flex-wrap:wrap;">
+              <span>Amount: <strong>${r.amount ?? "NULL"} ${r.currency || ""}</strong> (${fmtUsd(r.amount_usd)})</span>
+              <span>Ingested: <span class="mono">${String(r._ingest_ts || "").replace("T", " ").slice(0, 19)}</span></span>
+              <span>Row Hash: <span class="mono">${String(r._row_hash || "").slice(0, 14)}…</span></span>
+              ${r.dq_failure_reasons ? `<span style="color:var(--red);">DQ: <strong>${r.dq_failure_reasons}</strong></span>` : ""}
+              ${r._rescued_data ? `<span>Rescued: <span class="mono">${r._rescued_data}</span></span>` : ""}
+            </div>
+          </div>
+        `).join("");
+      } catch (e) {
+        box.innerHTML = `<div class="loading" style="color:var(--red);">Trace error: ${e.message}</div>`;
+      }
+    }
+
+    async function refreshAll() {
+      STATE.overview = null;
+      STATE.triage = null;
+      STATE.exceptions = null;
+      showToast("Refreshing live Unity Catalog data...");
+      await loadOverview();
+      const active = document.querySelector(".nav-item.active")?.dataset?.view;
+      if (active === "triage") await loadTriage();
+      if (active === "exceptions") await loadExceptions();
+    }
+
+    (async () => {
+      await loadMeta();
+      await loadOverview();
+    })();
+  </script>
+</body>
+</html>

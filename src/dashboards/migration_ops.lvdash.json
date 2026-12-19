@@ -1,0 +1,772 @@
+{
+  "datasets": [
+    {
+      "name": "ds_kpis",
+      "displayName": "Migration Executive KPIs",
+      "queryLines": [
+        "SELECT total_bronze_records, total_silver_valid_records, total_quarantined_records,\n",
+        "       total_duplicate_records, total_late_arrivals, total_rescued_schema_records,\n",
+        "       total_silent_data_loss, overall_dq_pass_rate,\n",
+        "       total_gold_published_usd, total_monetary_variance_usd\n",
+        "FROM vw_pbi_migration_kpis"
+      ]
+    },
+    {
+      "name": "ds_ml_kpis",
+      "displayName": "ML & Operational Risk KPIs",
+      "queryLines": [
+        "SELECT\n",
+        "  (SELECT COUNT(*) FROM gold_anomaly_scores WHERE is_ml_anomaly = true) AS total_ml_anomalies,\n",
+        "  (SELECT precision FROM gold_model_evaluation WHERE evaluation_scope = 'END_TO_END_DQ_PLUS_ML' LIMIT 1) AS e2e_precision,\n",
+        "  (SELECT f1_score FROM gold_model_evaluation WHERE evaluation_scope = 'END_TO_END_DQ_PLUS_ML' LIMIT 1) AS e2e_f1,\n",
+        "  (SELECT MAX(operational_risk_score) FROM gold_batch_risk_scores) AS peak_risk_score"
+      ]
+    },
+    {
+      "name": "ds_disposition",
+      "displayName": "Record Disposition by Batch",
+      "queryLines": [
+        "SELECT batch_id, 'Valid (Silver)' AS disposition, silver_valid_count AS record_count FROM gold_reconciliation_report\n",
+        "UNION ALL\n",
+        "SELECT batch_id, 'Quarantined' AS disposition, quarantine_count AS record_count FROM gold_reconciliation_report\n",
+        "UNION ALL\n",
+        "SELECT batch_id, 'Duplicates' AS disposition, duplicate_count AS record_count FROM gold_reconciliation_report"
+      ]
+    },
+    {
+      "name": "ds_recon",
+      "displayName": "Batch Reconciliation & Risk",
+      "queryLines": [
+        "SELECT batch_id, source_system, bronze_raw_count, silver_valid_count,\n",
+        "       quarantine_count, duplicate_count, late_arrival_count, rescued_schema_count,\n",
+        "       silent_data_loss_count, dq_pass_rate_pct, gold_published_amount_usd,\n",
+        "       monetary_variance_usd, recon_status, operational_risk_score, risk_tier, ml_anomaly_count\n",
+        "FROM vw_pbi_reconciliation\n",
+        "ORDER BY batch_id"
+      ]
+    },
+    {
+      "name": "ds_dq_rules",
+      "displayName": "DQ Rule Breakdown",
+      "queryLines": [
+        "SELECT batch_id, dq_rule, failed_records\n",
+        "FROM gold_dq_summary\n",
+        "ORDER BY failed_records DESC"
+      ]
+    },
+    {
+      "name": "ds_ledger",
+      "displayName": "Curated Gold Ledger by Branch & Type",
+      "queryLines": [
+        "SELECT batch_id, branch_code, currency, txn_type,\n",
+        "       SUM(txn_count) AS txn_count,\n",
+        "       ROUND(SUM(total_amount_usd), 2) AS total_amount_usd\n",
+        "FROM gold_daily_ledger_summary\n",
+        "GROUP BY batch_id, branch_code, currency, txn_type\n",
+        "ORDER BY total_amount_usd DESC"
+      ]
+    },
+    {
+      "name": "ds_top_accounts",
+      "displayName": "Top Accounts by Reconciled Balance",
+      "queryLines": [
+        "SELECT account_id, customer_name, branch_code, account_type,\n",
+        "       current_reconciled_balance_usd, total_txn_count\n",
+        "FROM gold_customer_account_360\n",
+        "ORDER BY current_reconciled_balance_usd DESC\n",
+        "LIMIT 10"
+      ]
+    },
+    {
+      "name": "ds_ai_briefs",
+      "displayName": "AI Incident Triage Briefs",
+      "queryLines": [
+        "SELECT batch_id, root_cause_category, severity, operational_risk_score,\n",
+        "       monetary_variance_usd, executive_summary, recommended_next_action, model_used\n",
+        "FROM gold_ai_incident_briefs\n",
+        "ORDER BY operational_risk_score DESC"
+      ]
+    },
+    {
+      "name": "ds_ml_anomalies",
+      "displayName": "Explainable ML Anomalies",
+      "queryLines": [
+        "SELECT batch_id, transaction_id, account_id, branch_code, amount_usd,\n",
+        "       amount_usd_zscore, late_arrival_days, anomaly_score, risk_level, top_risk_drivers\n",
+        "FROM vw_pbi_anomaly_risk\n",
+        "WHERE is_ml_anomaly = true\n",
+        "ORDER BY anomaly_score DESC\n",
+        "LIMIT 100"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "exec_health",
+      "displayName": "Executive Migration Health",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "hdr_exec",
+            "multilineTextboxSpec": {
+              "lines": [
+                "# Banking Historical Data Migration Factory — Executive Operations\n",
+                "\n",
+                "Real-time reconciliation and governance across **Bronze -> Silver/Quarantine -> Gold** (Catalog: `aradhana_dubey`). Batch 1 established a 100% clean baseline (`$0.00` variance); Batch 2 injected 5 controlled banking faults — all caught with **zero silent data loss** and `$38,218.28` isolated variance."
+              ]
+            }
+          },
+          "position": { "x": 0, "y": 0, "width": 12, "height": 2 }
+        },
+        {
+          "widget": {
+            "name": "kpi_bronze_total",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_kpis",
+                  "fields": [{ "name": "total_bronze_records", "expression": "`total_bronze_records`" }],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": { "fieldName": "total_bronze_records", "displayName": "Total Records Ingested" }
+              },
+              "frame": { "title": "Bronze Records Ingested", "showTitle": true }
+            }
+          },
+          "position": { "x": 0, "y": 2, "width": 3, "height": 3 }
+        },
+        {
+          "widget": {
+            "name": "kpi_dq_pass_rate",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_kpis",
+                  "fields": [{ "name": "overall_dq_pass_rate", "expression": "`overall_dq_pass_rate`" }],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "overall_dq_pass_rate",
+                  "displayName": "Overall DQ Pass Rate",
+                  "format": { "type": "number-percent", "decimalPlaces": { "type": "exact", "places": 1 } }
+                }
+              },
+              "frame": { "title": "Overall DQ Pass Rate", "showTitle": true }
+            }
+          },
+          "position": { "x": 3, "y": 2, "width": 3, "height": 3 }
+        },
+        {
+          "widget": {
+            "name": "kpi_quarantined",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_kpis",
+                  "fields": [{ "name": "total_quarantined_records", "expression": "`total_quarantined_records`" }],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": { "fieldName": "total_quarantined_records", "displayName": "Quarantined (Zero Loss)" }
+              },
+              "frame": { "title": "Quarantined Defects", "showTitle": true }
+            }
+          },
+          "position": { "x": 6, "y": 2, "width": 3, "height": 3 }
+        },
+        {
+          "widget": {
+            "name": "kpi_variance_usd",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_kpis",
+                  "fields": [{ "name": "total_monetary_variance_usd", "expression": "`total_monetary_variance_usd`" }],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "total_monetary_variance_usd",
+                  "displayName": "Isolated USD Delta",
+                  "format": { "type": "number-currency", "currencyCode": "USD", "decimalPlaces": { "type": "exact", "places": 2 } }
+                }
+              },
+              "frame": { "title": "Reconciliation Variance (USD)", "showTitle": true }
+            }
+          },
+          "position": { "x": 9, "y": 2, "width": 3, "height": 3 }
+        },
+        {
+          "widget": {
+            "name": "chart_disposition",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_disposition",
+                  "fields": [
+                    { "name": "batch_id", "expression": "`batch_id`" },
+                    { "name": "disposition", "expression": "`disposition`" },
+                    { "name": "sum(record_count)", "expression": "SUM(`record_count`)" }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": { "fieldName": "batch_id", "scale": { "type": "categorical" }, "displayName": "Migration Batch" },
+                "y": { "fieldName": "sum(record_count)", "scale": { "type": "quantitative" }, "displayName": "Records" },
+                "color": {
+                  "fieldName": "disposition",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      { "value": "Valid (Silver)", "color": "#059669" },
+                      { "value": "Quarantined", "color": "#DC2626" },
+                      { "value": "Duplicates", "color": "#D97706" }
+                    ]
+                  },
+                  "displayName": "Disposition"
+                }
+              },
+              "frame": { "title": "Record Disposition by Batch (Zero Silent Data Loss)", "showTitle": true }
+            }
+          },
+          "position": { "x": 0, "y": 5, "width": 6, "height": 6 }
+        },
+        {
+          "widget": {
+            "name": "pie_txn_type",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_ledger",
+                  "fields": [
+                    { "name": "txn_type", "expression": "`txn_type`" },
+                    { "name": "sum(total_amount_usd)", "expression": "SUM(`total_amount_usd`)" }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "pie",
+              "encodings": {
+                "angle": { "fieldName": "sum(total_amount_usd)", "scale": { "type": "quantitative" }, "displayName": "Volume (USD)" },
+                "color": { "fieldName": "txn_type", "scale": { "type": "categorical" }, "displayName": "Transaction Type" }
+              },
+              "frame": { "title": "Curated Gold Ledger Mix by Transaction Type (USD)", "showTitle": true }
+            }
+          },
+          "position": { "x": 6, "y": 5, "width": 6, "height": 6 }
+        },
+        {
+          "widget": {
+            "name": "chart_ledger_branch",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_ledger",
+                  "fields": [
+                    { "name": "branch_code", "expression": "`branch_code`" },
+                    { "name": "txn_type", "expression": "`txn_type`" },
+                    { "name": "sum(total_amount_usd)", "expression": "SUM(`total_amount_usd`)" }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": { "fieldName": "branch_code", "scale": { "type": "categorical" }, "displayName": "Branch" },
+                "y": { "fieldName": "sum(total_amount_usd)", "scale": { "type": "quantitative" }, "displayName": "Published Volume (USD)" },
+                "color": { "fieldName": "txn_type", "scale": { "type": "categorical" }, "displayName": "Transaction Type" }
+              },
+              "frame": { "title": "Published Gold Volume (USD) by Branch & Transaction Type", "showTitle": true }
+            }
+          },
+          "position": { "x": 0, "y": 11, "width": 7, "height": 6 }
+        },
+        {
+          "widget": {
+            "name": "chart_top_accounts",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_top_accounts",
+                  "fields": [
+                    { "name": "account_id", "expression": "`account_id`" },
+                    { "name": "sum(current_reconciled_balance_usd)", "expression": "SUM(`current_reconciled_balance_usd`)" }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": { "fieldName": "sum(current_reconciled_balance_usd)", "scale": { "type": "quantitative" }, "displayName": "Reconciled Balance (USD)" },
+                "y": { "fieldName": "account_id", "scale": { "type": "categorical", "sort": { "by": "x-reversed" } }, "displayName": "Account ID" }
+              },
+              "frame": { "title": "Top 10 Accounts by Reconciled Balance (Gold 360)", "showTitle": true }
+            }
+          },
+          "position": { "x": 7, "y": 11, "width": 5, "height": 6 }
+        },
+        {
+          "widget": {
+            "name": "tbl_recon",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_recon",
+                  "fields": [
+                    { "name": "batch_id", "expression": "`batch_id`" },
+                    { "name": "bronze_raw_count", "expression": "`bronze_raw_count`" },
+                    { "name": "silver_valid_count", "expression": "`silver_valid_count`" },
+                    { "name": "quarantine_count", "expression": "`quarantine_count`" },
+                    { "name": "duplicate_count", "expression": "`duplicate_count`" },
+                    { "name": "silent_data_loss_count", "expression": "`silent_data_loss_count`" },
+                    { "name": "monetary_variance_usd", "expression": "`monetary_variance_usd`" },
+                    { "name": "recon_status", "expression": "`recon_status`" },
+                    { "name": "operational_risk_score", "expression": "`operational_risk_score`" },
+                    { "name": "risk_tier", "expression": "`risk_tier`" }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  { "fieldName": "batch_id", "displayName": "Batch ID" },
+                  { "fieldName": "bronze_raw_count", "displayName": "Bronze Raw" },
+                  { "fieldName": "silver_valid_count", "displayName": "Silver Valid" },
+                  { "fieldName": "quarantine_count", "displayName": "Quarantined" },
+                  { "fieldName": "duplicate_count", "displayName": "Duplicates" },
+                  { "fieldName": "silent_data_loss_count", "displayName": "Silent Loss" },
+                  { "fieldName": "monetary_variance_usd", "displayName": "Variance (USD)" },
+                  { "fieldName": "recon_status", "displayName": "Recon Status" },
+                  { "fieldName": "operational_risk_score", "displayName": "Risk Score" },
+                  { "fieldName": "risk_tier", "displayName": "Risk Tier" }
+                ]
+              },
+              "frame": { "title": "Source-to-Target Reconciliation & Risk Matrix", "showTitle": true }
+            }
+          },
+          "position": { "x": 0, "y": 17, "width": 12, "height": 5 }
+        }
+      ]
+    },
+    {
+      "name": "dq_ml_genai",
+      "displayName": "DQ, ML Risk & GenAI Triage",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "hdr_intel",
+            "multilineTextboxSpec": {
+              "lines": [
+                "# Data Quality, Explainable ML Risk & Grounded GenAI Triage\n",
+                "\n",
+                "Combines **6-dimension SDP DQ checks**, **Isolation Forest behavioral anomaly detection** (validated in MLflow), and **evidence-grounded `claude-haiku-5-5` incident briefs**."
+              ]
+            }
+          },
+          "position": { "x": 0, "y": 0, "width": 12, "height": 2 }
+        },
+        {
+          "widget": {
+            "name": "kpi_ml_anomalies",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_ml_kpis",
+                  "fields": [{ "name": "total_ml_anomalies", "expression": "`total_ml_anomalies`" }],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": { "fieldName": "total_ml_anomalies", "displayName": "ML-Flagged Transactions" }
+              },
+              "frame": { "title": "ML Behavioral Anomalies", "showTitle": true }
+            }
+          },
+          "position": { "x": 0, "y": 2, "width": 3, "height": 3 }
+        },
+        {
+          "widget": {
+            "name": "kpi_precision",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_ml_kpis",
+                  "fields": [{ "name": "e2e_precision", "expression": "`e2e_precision`" }],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "e2e_precision",
+                  "displayName": "Ground-Truth Precision",
+                  "format": { "type": "number-percent", "decimalPlaces": { "type": "exact", "places": 1 } }
+                }
+              },
+              "frame": { "title": "E2E Detection Precision", "showTitle": true }
+            }
+          },
+          "position": { "x": 3, "y": 2, "width": 3, "height": 3 }
+        },
+        {
+          "widget": {
+            "name": "kpi_f1",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_ml_kpis",
+                  "fields": [{ "name": "e2e_f1", "expression": "`e2e_f1`" }],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "e2e_f1",
+                  "displayName": "MLflow Validated F1",
+                  "format": { "type": "number-plain", "decimalPlaces": { "type": "exact", "places": 3 } }
+                }
+              },
+              "frame": { "title": "E2E Detection F1-Score", "showTitle": true }
+            }
+          },
+          "position": { "x": 6, "y": 2, "width": 3, "height": 3 }
+        },
+        {
+          "widget": {
+            "name": "kpi_peak_risk",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_ml_kpis",
+                  "fields": [{ "name": "peak_risk_score", "expression": "`peak_risk_score`" }],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "peak_risk_score",
+                  "displayName": "Batch 2 Risk Index (/100)",
+                  "format": { "type": "number-plain", "decimalPlaces": { "type": "exact", "places": 1 } }
+                }
+              },
+              "frame": { "title": "Peak Batch Risk Score", "showTitle": true }
+            }
+          },
+          "position": { "x": 9, "y": 2, "width": 3, "height": 3 }
+        },
+        {
+          "widget": {
+            "name": "chart_dq_rules",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_dq_rules",
+                  "fields": [
+                    { "name": "dq_rule", "expression": "`dq_rule`" },
+                    { "name": "sum(failed_records)", "expression": "SUM(`failed_records`)" }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": { "fieldName": "sum(failed_records)", "scale": { "type": "quantitative" }, "displayName": "Affected Records" },
+                "y": { "fieldName": "dq_rule", "scale": { "type": "categorical", "sort": { "by": "x-reversed" } }, "displayName": "DQ Rule" }
+              },
+              "frame": { "title": "Detected Faults by Data Quality Rule (Batch 2)", "showTitle": true }
+            }
+          },
+          "position": { "x": 0, "y": 5, "width": 6, "height": 6 }
+        },
+        {
+          "widget": {
+            "name": "chart_ml_branch",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_ml_anomalies",
+                  "fields": [
+                    { "name": "branch_code", "expression": "`branch_code`" },
+                    { "name": "risk_level", "expression": "`risk_level`" },
+                    { "name": "count(transaction_id)", "expression": "COUNT(`transaction_id`)" }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": { "fieldName": "branch_code", "scale": { "type": "categorical" }, "displayName": "Branch" },
+                "y": { "fieldName": "count(transaction_id)", "scale": { "type": "quantitative" }, "displayName": "Flagged Anomalies" },
+                "color": {
+                  "fieldName": "risk_level",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      { "value": "CRITICAL", "color": "#991B1B" },
+                      { "value": "HIGH", "color": "#DC2626" },
+                      { "value": "MEDIUM", "color": "#D97706" }
+                    ]
+                  },
+                  "displayName": "Risk Level"
+                }
+              },
+              "frame": { "title": "ML Behavioral Anomalies by Branch & Risk Level", "showTitle": true }
+            }
+          },
+          "position": { "x": 6, "y": 5, "width": 6, "height": 6 }
+        },
+        {
+          "widget": {
+            "name": "scatter_ml_risk",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_ml_anomalies",
+                  "fields": [
+                    { "name": "amount_usd", "expression": "`amount_usd`" },
+                    { "name": "anomaly_score", "expression": "`anomaly_score`" },
+                    { "name": "risk_level", "expression": "`risk_level`" }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "scatter",
+              "encodings": {
+                "x": { "fieldName": "amount_usd", "scale": { "type": "quantitative" }, "displayName": "Transaction Amount (USD)" },
+                "y": { "fieldName": "anomaly_score", "scale": { "type": "quantitative" }, "displayName": "Isolation Forest Score (0-100)" },
+                "color": {
+                  "fieldName": "risk_level",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      { "value": "CRITICAL", "color": "#991B1B" },
+                      { "value": "HIGH", "color": "#DC2626" },
+                      { "value": "MEDIUM", "color": "#D97706" }
+                    ]
+                  },
+                  "displayName": "Risk Level"
+                }
+              },
+              "frame": { "title": "Financial Exposure vs. ML Anomaly Score (Outlier Cluster)", "showTitle": true }
+            }
+          },
+          "position": { "x": 0, "y": 11, "width": 7, "height": 6 }
+        },
+        {
+          "widget": {
+            "name": "chart_batch_risk",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_recon",
+                  "fields": [
+                    { "name": "batch_id", "expression": "`batch_id`" },
+                    { "name": "risk_tier", "expression": "`risk_tier`" },
+                    { "name": "sum(operational_risk_score)", "expression": "SUM(`operational_risk_score`)" }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": { "fieldName": "batch_id", "scale": { "type": "categorical" }, "displayName": "Migration Batch" },
+                "y": { "fieldName": "sum(operational_risk_score)", "scale": { "type": "quantitative" }, "displayName": "Operational Risk Score (0-100)" },
+                "color": {
+                  "fieldName": "risk_tier",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      { "value": "LOW", "color": "#059669" },
+                      { "value": "MEDIUM", "color": "#D97706" },
+                      { "value": "HIGH", "color": "#DC2626" }
+                    ]
+                  },
+                  "displayName": "Risk Tier"
+                }
+              },
+              "frame": { "title": "Batch Operational Risk Escalation (Baseline vs Fault)", "showTitle": true }
+            }
+          },
+          "position": { "x": 7, "y": 11, "width": 5, "height": 6 }
+        },
+        {
+          "widget": {
+            "name": "tbl_ai_briefs",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_ai_briefs",
+                  "fields": [
+                    { "name": "batch_id", "expression": "`batch_id`" },
+                    { "name": "root_cause_category", "expression": "`root_cause_category`" },
+                    { "name": "severity", "expression": "`severity`" },
+                    { "name": "executive_summary", "expression": "`executive_summary`" },
+                    { "name": "recommended_next_action", "expression": "`recommended_next_action`" }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  { "fieldName": "batch_id", "displayName": "Batch ID" },
+                  { "fieldName": "root_cause_category", "displayName": "Root Cause" },
+                  { "fieldName": "severity", "displayName": "Severity" },
+                  { "fieldName": "executive_summary", "displayName": "AI Executive Summary (Grounded)" },
+                  { "fieldName": "recommended_next_action", "displayName": "Recommended Safe Action" }
+                ]
+              },
+              "frame": { "title": "GenAI Incident Explanations & Safe Next Actions (claude-haiku-5-5)", "showTitle": true }
+            }
+          },
+          "position": { "x": 0, "y": 17, "width": 12, "height": 5 }
+        },
+        {
+          "widget": {
+            "name": "tbl_ml_anomalies",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_ml_anomalies",
+                  "fields": [
+                    { "name": "batch_id", "expression": "`batch_id`" },
+                    { "name": "transaction_id", "expression": "`transaction_id`" },
+                    { "name": "account_id", "expression": "`account_id`" },
+                    { "name": "amount_usd", "expression": "`amount_usd`" },
+                    { "name": "amount_usd_zscore", "expression": "`amount_usd_zscore`" },
+                    { "name": "anomaly_score", "expression": "`anomaly_score`" },
+                    { "name": "risk_level", "expression": "`risk_level`" },
+                    { "name": "top_risk_drivers", "expression": "`top_risk_drivers`" }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  { "fieldName": "batch_id", "displayName": "Batch" },
+                  { "fieldName": "transaction_id", "displayName": "Transaction ID" },
+                  { "fieldName": "account_id", "displayName": "Account" },
+                  { "fieldName": "amount_usd", "displayName": "Amount (USD)" },
+                  { "fieldName": "amount_usd_zscore", "displayName": "Z-Score" },
+                  { "fieldName": "anomaly_score", "displayName": "ML Score" },
+                  { "fieldName": "risk_level", "displayName": "Risk Level" },
+                  { "fieldName": "top_risk_drivers", "displayName": "Explainable Risk Drivers" }
+                ]
+              },
+              "frame": { "title": "Top Explainable ML Anomalies (Isolation Forest)", "showTitle": true }
+            }
+          },
+          "position": { "x": 0, "y": 22, "width": 12, "height": 6 }
+        }
+      ]
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "widgetHeaderAlignment": "ALIGNMENT_UNSPECIFIED",
+      "canvasBackgroundColor": { "light": "#FFF7ED", "dark": "#1C1410" },
+      "widgetBackgroundColor": { "light": "#FFFDF9", "dark": "#261B15" },
+      "widgetBorderColor": { "light": "#FED7AA", "dark": "#4A3224" },
+      "fontColor": { "light": "#1E293B", "dark": "#FFF7ED" },
+      "selectionColor": { "light": "#EA580C", "dark": "#FB923C" },
+      "visualizationColors": ["#EA580C", "#1B5E9E", "#059669", "#D97706", "#DC2626", "#0891B2"]
+    }
+  }
+}
