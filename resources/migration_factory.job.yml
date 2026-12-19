@@ -1,0 +1,34 @@
+resources:
+  jobs:
+    banking_migration_factory_job:
+      name: "DE-028 Banking Migration Factory E2E (${bundle.target})"
+      performance_target: PERFORMANCE_OPTIMIZED
+      environments:
+        - environment_key: ml_serverless_env
+          spec:
+            client: "2"
+            dependencies:
+              - scikit-learn
+              - mlflow
+              - pandas
+      tasks:
+        - task_key: run_sdp_medallion
+          description: "Run Lakeflow SDP Bronze -> Silver/Quarantine -> Gold medallion pipeline"
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.banking_migration_sdp.id}
+
+        - task_key: run_ml_anomaly_and_risk
+          description: "Run Isolation Forest anomaly detection, batch risk index, and MLflow evaluation"
+          depends_on:
+            - task_key: run_sdp_medallion
+          environment_key: ml_serverless_env
+          notebook_task:
+            notebook_path: ../src/ml/anomaly_and_risk_scoring.py
+
+        - task_key: run_genai_triage_and_views
+          description: "Generate evidence-grounded AI incident briefs via ai_query and refresh BI semantic views"
+          depends_on:
+            - task_key: run_ml_anomaly_and_risk
+          environment_key: ml_serverless_env
+          notebook_task:
+            notebook_path: ../src/genai/generate_incident_briefs.py
