@@ -1,0 +1,61 @@
+{
+  "factory_name": "DE-028 Historical Data Migration Factory - Banking Edition 28",
+  "catalog": "aradhana_dubey",
+  "schemas": {
+    "landing": "landing",
+    "bronze": "bronze",
+    "silver": "silver",
+    "gold": "gold"
+  },
+  "volume_root": "/Volumes/aradhana_dubey/landing/source_files",
+  "sources": [
+    {
+      "source_id": "core_banking_accounts",
+      "legacy_system": "Legacy ERP / Core Banking Master",
+      "format": "csv",
+      "volume_subpath": "accounts",
+      "bronze_table": "aradhana_dubey.bronze.bronze_accounts_raw",
+      "silver_table": "aradhana_dubey.silver.silver_accounts",
+      "quarantine_table": "aradhana_dubey.silver.silver_accounts_quarantine",
+      "primary_key": ["account_id"],
+      "freshness_sla_days": 7,
+      "allowed_currencies": ["USD", "EUR", "GBP", "INR"],
+      "allowed_statuses": ["ACTIVE", "DORMANT", "CLOSED"]
+    },
+    {
+      "source_id": "partner_payment_ledger",
+      "legacy_system": "Partner Payment Gateway / Operational Ledger",
+      "format": "json",
+      "volume_subpath": "transactions",
+      "bronze_table": "aradhana_dubey.bronze.bronze_transactions_raw",
+      "silver_table": "aradhana_dubey.silver.silver_transactions",
+      "quarantine_table": "aradhana_dubey.silver.silver_transactions_quarantine",
+      "primary_key": ["transaction_id"],
+      "freshness_sla_days": 2,
+      "allowed_currencies": ["USD", "EUR", "GBP", "INR"],
+      "allowed_txn_types": ["DEBIT", "CREDIT", "TRANSFER", "FEE"]
+    },
+    {
+      "source_id": "regulatory_fx_branch_ref",
+      "legacy_system": "Regulatory Treasury & Branch Master Exchange",
+      "format": "parquet",
+      "volume_subpath": "fx_ref",
+      "bronze_table": "aradhana_dubey.bronze.bronze_fx_ref_raw",
+      "silver_table": "aradhana_dubey.silver.silver_fx_ref",
+      "primary_key": ["currency_code"],
+      "freshness_sla_days": 30
+    }
+  ],
+  "risk_weights": {
+    "dq_fail_rate": 30.0,
+    "duplicate_rate": 20.0,
+    "rescued_schema_rate": 20.0,
+    "recon_variance_flag": 15.0,
+    "ml_anomaly_rate": 15.0
+  },
+  "risk_thresholds": {
+    "low_max": 15.0,
+    "medium_max": 40.0,
+    "high_max": 70.0
+  }
+}

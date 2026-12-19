@@ -1,0 +1,54 @@
+bundle:
+  name: banking_migration_factory
+
+sync:
+  exclude:
+    - docs/**
+    - sample_data/**
+    - "**/~$*"
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: "Unity Catalog name for the Banking Migration Factory"
+    default: "aradhana_dubey"
+  landing_schema:
+    description: "Schema holding UC landing volumes"
+    default: "landing"
+  bronze_schema:
+    description: "Schema for raw Bronze streaming tables"
+    default: "bronze"
+  silver_schema:
+    description: "Schema for validated Silver and Quarantine tables"
+    default: "silver"
+  gold_schema:
+    description: "Schema for curated Gold, reconciliation, ML, AI, and audit tables"
+    default: "gold"
+  warehouse_id:
+    description: "Serverless SQL Warehouse ID"
+    default: "200d41059a57b7c0"
+  ai_model:
+    description: "Databricks Foundation Model endpoint for AI incident triage"
+    default: "system.ai.claude-haiku-5-5"
+  app_name:
+    description: "Databricks App name (lowercase letters, digits, hyphens; <= 30 chars)"
+    default: "bank-mig-${workspace.current_user.domain_friendly_name}"
+
+targets:
+  dev:
+    default: true
+    mode: development
+    workspace:
+      profile: aradhana_dubey
+      host: https://diggibyte.databricks.com
+
+  prod:
+    mode: production
+    workspace:
+      profile: aradhana_dubey
+      host: https://diggibyte.databricks.com
+      root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      app_name: "bank-mig-factory"

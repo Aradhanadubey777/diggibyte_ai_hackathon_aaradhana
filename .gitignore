@@ -1,0 +1,12 @@
+.databricks/
+__pycache__/
+*.pyc
+.venv/
+venv/
+.DS_Store
+Thumbs.db
+**/~$*
+docs/build_deck.py
+docs/presentation_outline.md
+docs/DE028_Banking_Migration_Factory.pptx
+docs/Banking_Historical_Data_Migration_Factory.pptx
